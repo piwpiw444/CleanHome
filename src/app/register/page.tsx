@@ -5,7 +5,8 @@ import { useState } from "react";
 import { supabase } from "@/lib/supabase";
 
 export default function RegisterPage() {
-  const [nama, setNama] = useState("");
+  const [namaDepan, setNamaDepan] = useState("");
+  const [namaBelakang, setNamaBelakang] = useState("");
   const [email, setEmail] = useState("");
   const [nomorHp, setNomorHp] = useState("");
   const [password, setPassword] = useState("");
@@ -20,13 +21,20 @@ export default function RegisterPage() {
     setPesan("");
     setBerhasil(false);
 
+    const depan = namaDepan.trim();
+    const belakang = namaBelakang.trim();
+    const namaLengkap = `${depan} ${belakang}`.trim();
+
     try {
       const { data, error } = await supabase.auth.signUp({
         email: email.trim(),
         password,
         options: {
           data: {
-            nama: nama.trim(),
+            first_name: depan,
+            last_name: belakang,
+            full_name: namaLengkap,
+            nama: namaLengkap,
             nomor_hp: nomorHp.trim(),
           },
         },
@@ -40,16 +48,13 @@ export default function RegisterPage() {
         throw new Error("Akun belum berhasil dibuat. Silakan coba lagi.");
       }
 
-      // Simpan profil jika sesi login tersedia.
-      // Jika verifikasi email aktif, profil akan dibuat setelah
-      // pengguna berhasil login pertama kali.
       if (data.session) {
         const { error: profileError } = await supabase
           .from("profiles")
           .upsert(
             {
               id: data.user.id,
-              nama: nama.trim(),
+              nama: namaLengkap,
               nomor_hp: nomorHp.trim(),
               role: "pelanggan",
             },
@@ -73,7 +78,8 @@ export default function RegisterPage() {
           : "Akun berhasil dibuat! Silakan periksa email untuk verifikasi sebelum login."
       );
 
-      setNama("");
+      setNamaDepan("");
+      setNamaBelakang("");
       setEmail("");
       setNomorHp("");
       setPassword("");
@@ -83,7 +89,9 @@ export default function RegisterPage() {
       const pesanError =
         error instanceof Error
           ? error.message
-          : typeof error === "object" && error !== null && "message" in error
+          : typeof error === "object" &&
+              error !== null &&
+              "message" in error
             ? String(error.message)
             : JSON.stringify(error);
 
@@ -117,16 +125,33 @@ export default function RegisterPage() {
         </div>
 
         <form onSubmit={handleRegister} className="mt-8 space-y-5">
+
           <div>
             <label className="mb-2 block text-sm font-semibold">
-              Nama Lengkap
+              Nama Depan
             </label>
+
             <input
               type="text"
               required
-              value={nama}
-              onChange={(e) => setNama(e.target.value)}
-              placeholder="Masukkan nama lengkap"
+              value={namaDepan}
+              onChange={(e) => setNamaDepan(e.target.value)}
+              placeholder="Contoh: Sopia"
+              className="w-full rounded-xl border border-[#E1E7DF] bg-[#F8F8F2] px-4 py-3 text-sm outline-none focus:border-[#719477]"
+            />
+          </div>
+
+          <div>
+            <label className="mb-2 block text-sm font-semibold">
+              Nama Belakang
+            </label>
+
+            <input
+              type="text"
+              required
+              value={namaBelakang}
+              onChange={(e) => setNamaBelakang(e.target.value)}
+              placeholder="Contoh: Rahayu"
               className="w-full rounded-xl border border-[#E1E7DF] bg-[#F8F8F2] px-4 py-3 text-sm outline-none focus:border-[#719477]"
             />
           </div>
@@ -135,6 +160,7 @@ export default function RegisterPage() {
             <label className="mb-2 block text-sm font-semibold">
               Email
             </label>
+
             <input
               type="email"
               required
@@ -149,6 +175,7 @@ export default function RegisterPage() {
             <label className="mb-2 block text-sm font-semibold">
               Nomor HP
             </label>
+
             <input
               type="tel"
               required
@@ -163,6 +190,7 @@ export default function RegisterPage() {
             <label className="mb-2 block text-sm font-semibold">
               Password
             </label>
+
             <input
               type="password"
               required

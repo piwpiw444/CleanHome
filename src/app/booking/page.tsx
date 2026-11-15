@@ -1,6 +1,7 @@
+
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { supabase } from "@/lib/supabase";
@@ -21,6 +22,7 @@ const formatRupiah = (value: number) =>
 
 export default function BookingPage() {
   const router = useRouter();
+
   const [form, setForm] = useState({
     name: "",
     phone: "",
@@ -30,19 +32,52 @@ export default function BookingPage() {
     time: "",
     notes: "",
   });
+
   const [loading, setLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState("");
+  const [serviceLocked, setServiceLocked] = useState(false);
 
-  const selectedService = services.find((item) => item.name === form.service);
+  // Membaca layanan yang dikirim dari halaman Beranda
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const layanan = params.get("layanan");
+
+    if (layanan) {
+      const matchedService = services.find(
+        (item) => item.name === layanan
+      );
+
+      if (matchedService) {
+        setForm((prev) => ({
+          ...prev,
+          service: matchedService.name,
+        }));
+
+        setServiceLocked(true);
+      }
+    }
+  }, []);
+
+  const selectedService = services.find(
+    (item) => item.name === form.service
+  );
 
   const handleChange = (
-    e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>
+    e: React.ChangeEvent<
+      HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement
+    >
   ) => {
-    setForm({ ...form, [e.target.name]: e.target.value });
+    setForm({
+      ...form,
+      [e.target.name]: e.target.value,
+    });
+
     setErrorMessage("");
   };
 
-  const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
+  const handleSubmit = async (
+    e: React.FormEvent<HTMLFormElement>
+  ) => {
     e.preventDefault();
 
     if (!selectedService) {
@@ -59,7 +94,9 @@ export default function BookingPage() {
 
       if (!accessToken) {
         router.push("/login");
-        throw new Error("Silakan login terlebih dahulu untuk melakukan pemesanan.");
+        throw new Error(
+          "Silakan login terlebih dahulu untuk melakukan pemesanan."
+        );
       }
 
       const response = await fetch("/api/payment/create", {
@@ -74,7 +111,9 @@ export default function BookingPage() {
       const result = await response.json();
 
       if (!response.ok) {
-        throw new Error(result.message || "Gagal membuat pembayaran.");
+        throw new Error(
+          result.message || "Gagal membuat pembayaran."
+        );
       }
 
       if (!result.redirect_url) {
@@ -88,17 +127,24 @@ export default function BookingPage() {
           ? error.message
           : "Terjadi kesalahan. Silakan coba lagi."
       );
+
       setLoading(false);
     }
   };
 
   return (
     <main className="min-h-screen bg-[#F8F8F2]">
+
+      {/* NAVBAR */}
       <nav className="bg-white px-6 py-5 shadow-sm md:px-12">
         <div className="mx-auto flex max-w-7xl items-center justify-between">
-          <Link href="/" className="text-2xl font-bold text-[#24382D]">
+          <Link
+            href="/"
+            className="text-2xl font-bold text-[#24382D]"
+          >
             Clean<span className="text-[#719477]">Home.</span>
           </Link>
+
           <Link
             href="/"
             className="text-sm font-medium text-[#456B50] hover:text-[#24382D]"
@@ -108,20 +154,26 @@ export default function BookingPage() {
         </div>
       </nav>
 
+      {/* SECTION BOOKING */}
       <section className="mx-auto max-w-6xl px-6 py-12 md:px-12">
         <div className="mb-10 text-center">
           <p className="text-sm font-semibold uppercase tracking-wider text-[#719477]">
             Pemesanan Layanan
           </p>
+
           <h1 className="mt-3 text-3xl font-bold text-[#24382D] md:text-4xl">
             Pesan Layanan Kebersihan
           </h1>
+
           <p className="mx-auto mt-3 max-w-xl text-sm leading-6 text-[#788078]">
-            Lengkapi informasi berikut untuk melakukan pemesanan layanan kebersihan CleanHome.
+            Lengkapi informasi berikut untuk melakukan pemesanan
+            layanan kebersihan CleanHome.
           </p>
         </div>
 
         <div className="grid gap-8 lg:grid-cols-[1.5fr_0.8fr]">
+
+          {/* FORM PEMESANAN */}
           <form
             onSubmit={handleSubmit}
             className="rounded-2xl bg-white p-6 shadow-sm md:p-8"
@@ -131,10 +183,13 @@ export default function BookingPage() {
             </h2>
 
             <div className="space-y-5">
+
+              {/* NAMA */}
               <div>
                 <label className="mb-2 block text-sm font-semibold text-[#456B50]">
                   Nama Lengkap
                 </label>
+
                 <input
                   type="text"
                   name="name"
@@ -146,10 +201,12 @@ export default function BookingPage() {
                 />
               </div>
 
+              {/* NOMOR TELEPON */}
               <div>
                 <label className="mb-2 block text-sm font-semibold text-[#456B50]">
                   Nomor Telepon
                 </label>
+
                 <input
                   type="tel"
                   name="phone"
@@ -163,30 +220,47 @@ export default function BookingPage() {
                 />
               </div>
 
+              {/* PILIH LAYANAN */}
               <div>
                 <label className="mb-2 block text-sm font-semibold text-[#456B50]">
-                  Pilih Layanan
+                  Layanan yang Dipesan
                 </label>
+
                 <select
                   name="service"
                   value={form.service}
                   onChange={handleChange}
                   required
-                  className="w-full rounded-lg border border-[#E5EDE1] bg-white px-4 py-3 text-sm text-[#456B50] outline-none transition focus:border-[#719477]"
+                  disabled={serviceLocked}
+                  className="w-full rounded-lg border border-[#E5EDE1] bg-white px-4 py-3 text-sm text-[#456B50] outline-none transition focus:border-[#719477] disabled:cursor-not-allowed disabled:bg-[#E8EDE5] disabled:opacity-100"
                 >
-                  <option value="">Pilih layanan kebersihan</option>
+                  <option value="">
+                    Pilih layanan kebersihan
+                  </option>
+
                   {services.map((service) => (
-                    <option key={service.name} value={service.name}>
+                    <option
+                      key={service.name}
+                      value={service.name}
+                    >
                       {service.name}
                     </option>
                   ))}
                 </select>
+
+                {serviceLocked && (
+                  <p className="mt-2 text-xs text-[#719477]">
+                    ✓ Layanan otomatis dipilih dari halaman Beranda.
+                  </p>
+                )}
               </div>
 
+              {/* ALAMAT */}
               <div>
                 <label className="mb-2 block text-sm font-semibold text-[#456B50]">
                   Alamat Lengkap
                 </label>
+
                 <textarea
                   name="address"
                   value={form.address}
@@ -198,11 +272,13 @@ export default function BookingPage() {
                 />
               </div>
 
+              {/* TANGGAL DAN WAKTU */}
               <div className="grid gap-5 sm:grid-cols-2">
                 <div>
                   <label className="mb-2 block text-sm font-semibold text-[#456B50]">
                     Tanggal
                   </label>
+
                   <input
                     type="date"
                     name="date"
@@ -218,6 +294,7 @@ export default function BookingPage() {
                   <label className="mb-2 block text-sm font-semibold text-[#456B50]">
                     Waktu
                   </label>
+
                   <input
                     type="time"
                     name="time"
@@ -229,10 +306,12 @@ export default function BookingPage() {
                 </div>
               </div>
 
+              {/* CATATAN */}
               <div>
                 <label className="mb-2 block text-sm font-semibold text-[#456B50]">
                   Catatan Tambahan
                 </label>
+
                 <textarea
                   name="notes"
                   value={form.notes}
@@ -244,18 +323,22 @@ export default function BookingPage() {
               </div>
             </div>
 
+            {/* PESAN ERROR */}
             {errorMessage && (
               <div className="mt-5 rounded-xl bg-red-50 p-4 text-sm text-red-700">
                 {errorMessage}
               </div>
             )}
 
+            {/* TOMBOL BAYAR */}
             <button
               type="submit"
               disabled={loading}
               className="mt-7 w-full rounded-lg bg-[#294333] px-6 py-4 text-sm font-semibold text-white transition hover:bg-[#456B50] disabled:cursor-not-allowed disabled:opacity-60"
             >
-              {loading ? "Menyiapkan Pembayaran..." : "Bayar Sekarang"}
+              {loading
+                ? "Menyiapkan Pembayaran..."
+                : "Bayar Sekarang"}
             </button>
 
             <p className="mt-3 text-center text-xs text-[#788078]">
@@ -263,35 +346,56 @@ export default function BookingPage() {
             </p>
           </form>
 
+          {/* RINGKASAN PESANAN */}
           <aside className="h-fit rounded-2xl bg-white p-6 shadow-sm md:p-7">
-            <h2 className="text-xl font-bold text-[#24382D]">Ringkasan Pesanan</h2>
+            <h2 className="text-xl font-bold text-[#24382D]">
+              Ringkasan Pesanan
+            </h2>
+
             <p className="mt-2 text-sm leading-6 text-[#788078]">
-              Periksa layanan dan estimasi biaya sebelum melakukan pembayaran.
+              Periksa layanan dan estimasi biaya sebelum melakukan
+              pembayaran.
             </p>
 
             <div className="my-6 border-t border-[#E5EDE1]" />
 
             <div className="flex items-start justify-between gap-4 text-sm">
-              <span className="text-[#788078]">Layanan</span>
+              <span className="text-[#788078]">
+                Layanan
+              </span>
+
               <span className="text-right font-semibold text-[#24382D]">
                 {form.service || "Belum dipilih"}
               </span>
             </div>
 
             <div className="mt-5 flex items-center justify-between gap-4 text-sm">
-              <span className="text-[#788078]">Tanggal</span>
-              <span className="font-semibold text-[#24382D]">{form.date || "-"}</span>
+              <span className="text-[#788078]">
+                Tanggal
+              </span>
+
+              <span className="font-semibold text-[#24382D]">
+                {form.date || "-"}
+              </span>
             </div>
 
             <div className="mt-5 flex items-center justify-between gap-4 text-sm">
-              <span className="text-[#788078]">Waktu</span>
-              <span className="font-semibold text-[#24382D]">{form.time || "-"}</span>
+              <span className="text-[#788078]">
+                Waktu
+              </span>
+
+              <span className="font-semibold text-[#24382D]">
+                {form.time || "-"}
+              </span>
             </div>
 
             <div className="my-6 border-t border-[#E5EDE1]" />
 
             <div className="flex items-center justify-between gap-4">
-              <span className="text-sm font-medium text-[#788078]">Total Pembayaran</span>
+              <span className="text-sm font-medium text-[#788078]">
+                Total Pembayaran
+              </span>
+
               <span className="text-lg font-bold text-[#456B50]">
                 {formatRupiah(selectedService?.price || 0)}
               </span>
@@ -299,7 +403,9 @@ export default function BookingPage() {
 
             <div className="mt-6 rounded-xl bg-[#E5EDE1] p-4">
               <p className="text-xs leading-5 text-[#456B50]">
-                Pilih layanan untuk melihat total biaya. Pembayaran dilakukan melalui halaman checkout Midtrans.
+                {selectedService
+                  ? `Layanan ${selectedService.name} telah dipilih. Total biaya pemesanan adalah ${formatRupiah(selectedService.price)}.`
+                  : "Pilih layanan untuk melihat total biaya. Pembayaran dilakukan melalui halaman checkout Midtrans."}
               </p>
             </div>
 

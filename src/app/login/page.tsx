@@ -2,7 +2,9 @@
 "use client";
 
 import { useState } from "react";
+import type { FormEvent } from "react";
 import { useRouter } from "next/navigation";
+import Link from "next/link";
 import { supabase } from "@/lib/supabase";
 
 export default function LoginPage() {
@@ -13,7 +15,7 @@ export default function LoginPage() {
   const [pesan, setPesan] = useState("");
   const [loading, setLoading] = useState(false);
 
-  async function handleLogin(e: React.FormEvent<HTMLFormElement>) {
+  async function handleLogin(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
 
     setLoading(true);
@@ -33,9 +35,8 @@ export default function LoginPage() {
         throw new Error("Sesi login tidak ditemukan.");
       }
 
-      setPesan("Login berhasil! Mengalihkan halaman...");
-
-     router.replace("/");
+      // Arahkan pengguna ke beranda setelah login berhasil
+      router.replace("/");
       router.refresh();
 
     } catch (error) {
@@ -53,9 +54,9 @@ export default function LoginPage() {
     <main className="flex min-h-screen items-center justify-center bg-[#F8F8F2] px-6 py-12 text-[#24382D]">
       <div className="w-full max-w-md rounded-3xl bg-white p-8 shadow-sm md:p-10">
 
-        <a href="/" className="text-2xl font-bold">
+        <Link href="/" className="text-2xl font-bold">
           Clean<span className="text-[#719477]">Home.</span>
-        </a>
+        </Link>
 
         <div className="mt-10">
           <p className="text-sm font-semibold tracking-widest text-[#719477]">
@@ -102,14 +103,8 @@ export default function LoginPage() {
             />
           </div>
 
-          <div className="text-right">
-            <a href="#" className="text-sm text-[#719477]">
-              Lupa password?
-            </a>
-          </div>
-
           {pesan && (
-            <p className="rounded-xl bg-[#E8EDE5] p-3 text-sm text-[#456B50]">
+            <p className="rounded-xl bg-[#FCE8E6] p-3 text-sm text-red-600">
               {pesan}
             </p>
           )}
@@ -125,17 +120,17 @@ export default function LoginPage() {
 
         <p className="mt-7 text-center text-sm text-[#788078]">
           Belum punya akun?{" "}
-          <a href="/register" className="font-semibold text-[#456B50]">
+          <Link href="/register" className="font-semibold text-[#456B50]">
             Daftar sekarang
-          </a>
+          </Link>
         </p>
 
-        <a
+        <Link
           href="/"
           className="mt-6 block text-center text-sm text-[#788078] hover:text-[#456B50]"
         >
           ← Kembali ke Beranda
-        </a>
+        </Link>
       </div>
     </main>
   );
