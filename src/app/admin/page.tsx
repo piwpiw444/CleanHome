@@ -1,7 +1,8 @@
 
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
 import AdminNav from "./components/AdminNav";
 
 const initialBookings = [
@@ -36,9 +37,39 @@ const initialBookings = [
 ];
 
 export default function AdminPage() {
+  const router = useRouter();
+
+  const [authorized, setAuthorized] = useState(false);
+  const [checking, setChecking] = useState(true);
+
   const [bookings, setBookings] = useState(initialBookings);
   const [search, setSearch] = useState("");
   const [filterStatus, setFilterStatus] = useState("Semua");
+
+  useEffect(() => {
+    const session = localStorage.getItem("cleanhome_demo_session");
+
+    if (!session) {
+      router.replace("/login?next=/admin");
+      return;
+    }
+
+    try {
+      const user = JSON.parse(session);
+
+      if (user.role !== "admin") {
+        router.replace("/");
+        return;
+      }
+
+      setAuthorized(true);
+    } catch {
+      localStorage.removeItem("cleanhome_demo_session");
+      router.replace("/login");
+    } finally {
+      setChecking(false);
+    }
+  }, [router]);
 
   function updateStatus(id: string, newStatus: string) {
     setBookings((previousBookings) =>
@@ -48,6 +79,18 @@ export default function AdminPage() {
           : booking
       )
     );
+  }
+
+  if (checking) {
+    return (
+      <main className="flex min-h-screen items-center justify-center bg-[#F8F8F2] text-[#456B50]">
+        Memeriksa akses admin...
+      </main>
+    );
+  }
+
+  if (!authorized) {
+    return null;
   }
 
   const totalPesanan = bookings.length;
@@ -83,8 +126,6 @@ export default function AdminPage() {
       <AdminNav />
 
       <div className="mx-auto max-w-7xl px-6 py-10 md:px-12">
-
-        {/* HEADER */}
         <section>
           <p className="text-sm font-semibold tracking-widest text-[#719477]">
             ADMIN PANEL
@@ -99,38 +140,28 @@ export default function AdminPage() {
           </p>
         </section>
 
-        {/* STATISTICS */}
         <section className="mt-10 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
           <div className="rounded-2xl bg-white p-6 shadow-sm">
             <p className="text-sm text-[#788078]">Total Pesanan</p>
-            <h2 className="mt-3 text-3xl font-bold">
-              {totalPesanan}
-            </h2>
+            <h2 className="mt-3 text-3xl font-bold">{totalPesanan}</h2>
           </div>
 
           <div className="rounded-2xl bg-white p-6 shadow-sm">
             <p className="text-sm text-[#788078]">Menunggu</p>
-            <h2 className="mt-3 text-3xl font-bold">
-              {menunggu}
-            </h2>
+            <h2 className="mt-3 text-3xl font-bold">{menunggu}</h2>
           </div>
 
           <div className="rounded-2xl bg-white p-6 shadow-sm">
             <p className="text-sm text-[#788078]">Sedang Diproses</p>
-            <h2 className="mt-3 text-3xl font-bold">
-              {diproses}
-            </h2>
+            <h2 className="mt-3 text-3xl font-bold">{diproses}</h2>
           </div>
 
           <div className="rounded-2xl bg-white p-6 shadow-sm">
             <p className="text-sm text-[#788078]">Selesai</p>
-            <h2 className="mt-3 text-3xl font-bold">
-              {selesai}
-            </h2>
+            <h2 className="mt-3 text-3xl font-bold">{selesai}</h2>
           </div>
         </section>
 
-        {/* BOOKING TABLE */}
         <section className="mt-12">
           <div className="mb-6">
             <p className="text-sm font-semibold tracking-widest text-[#719477]">
@@ -146,7 +177,6 @@ export default function AdminPage() {
             </p>
           </div>
 
-          {/* SEARCH AND FILTER */}
           <div className="mb-6 flex flex-col gap-4 sm:flex-row">
             <input
               type="text"
@@ -168,7 +198,6 @@ export default function AdminPage() {
             </select>
           </div>
 
-          {/* TABLE */}
           <div className="overflow-x-auto rounded-2xl bg-white shadow-sm">
             <table className="w-full min-w-[950px] text-left text-sm">
               <thead className="bg-[#E5EDE1] text-[#456B50]">
@@ -224,10 +253,7 @@ export default function AdminPage() {
                         <select
                           value={booking.status}
                           onChange={(event) =>
-                            updateStatus(
-                              booking.id,
-                              event.target.value
-                            )
+                            updateStatus(booking.id, event.target.value)
                           }
                           className="rounded-lg border border-[#E5EDE1] bg-white px-3 py-2 text-xs font-medium text-[#456B50] outline-none focus:border-[#719477]"
                         >
@@ -266,7 +292,6 @@ export default function AdminPage() {
           </p>
         </section>
 
-        {/* ADMIN INFORMATION */}
         <section className="mt-10 rounded-2xl bg-[#294333] p-8 text-white">
           <h2 className="text-xl font-bold">
             Pusat Pengelolaan CleanHome
@@ -279,7 +304,6 @@ export default function AdminPage() {
         </section>
       </div>
 
-      {/* FOOTER */}
       <footer className="mt-12 bg-[#24382D] px-6 py-8 text-center text-sm text-white/60">
         © 2026 CleanHome. All rights reserved.
       </footer>

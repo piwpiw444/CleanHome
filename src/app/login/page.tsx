@@ -5,7 +5,13 @@ import { useState } from "react";
 import type { FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { supabase } from "@/lib/supabase";
+
+type DemoUser = {
+  nama: string;
+  email: string;
+  nomorHp: string;
+  password: string;
+};
 
 export default function LoginPage() {
   const router = useRouter();
@@ -15,30 +21,69 @@ export default function LoginPage() {
   const [pesan, setPesan] = useState("");
   const [loading, setLoading] = useState(false);
 
-  async function handleLogin(e: FormEvent<HTMLFormElement>) {
+  function handleLogin(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
 
     setLoading(true);
     setPesan("");
 
     try {
-      const { data, error } = await supabase.auth.signInWithPassword({
-        email: email.trim(),
-        password,
-      });
+      const emailBersih = email.trim().toLowerCase();
 
-      if (error) {
-        throw error;
+      // Login khusus admin demo
+      if (
+        emailBersih === "admin@cleanhome.demo" &&
+        password === "CleanHome123"
+      ) {
+        localStorage.setItem(
+          "cleanhome_demo_session",
+          JSON.stringify({
+            nama: "Administrator CleanHome",
+            email: emailBersih,
+            role: "admin",
+          })
+        );
+
+        router.replace("/admin");
+        router.refresh();
+        return;
       }
 
-      if (!data.session) {
-        throw new Error("Sesi login tidak ditemukan.");
+      // Membaca akun pelanggan yang sudah terdaftar
+      const users: DemoUser[] = JSON.parse(
+        localStorage.getItem("cleanhome_demo_users") || "[]"
+      );
+
+      const user = users.find(
+        (item) =>
+          item.email.toLowerCase() === emailBersih &&
+          item.password === password
+      );
+
+      if (!user) {
+        throw new Error("Email atau password salah. Silakan coba lagi.");
       }
 
-      // Arahkan pengguna ke beranda setelah login berhasil
-      router.replace("/");
+      // Membuat sesi pelanggan
+      localStorage.setItem(
+        "cleanhome_demo_session",
+        JSON.stringify({
+          nama: user.nama,
+          email: user.email,
+          nomorHp: user.nomorHp,
+          role: "pelanggan",
+        })
+      );
+
+      const next = new URLSearchParams(window.location.search).get("next");
+
+      if (next && next.startsWith("/") && !next.startsWith("//") && !next.startsWith("/admin")) {
+        router.replace(next);
+      } else {
+        router.replace("/");
+      }
+
       router.refresh();
-
     } catch (error) {
       setPesan(
         error instanceof Error
@@ -53,7 +98,6 @@ export default function LoginPage() {
   return (
     <main className="flex min-h-screen items-center justify-center bg-[#F8F8F2] px-6 py-12 text-[#24382D]">
       <div className="w-full max-w-md rounded-3xl bg-white p-8 shadow-sm md:p-10">
-
         <Link href="/" className="text-2xl font-bold">
           Clean<span className="text-[#719477]">Home.</span>
         </Link>

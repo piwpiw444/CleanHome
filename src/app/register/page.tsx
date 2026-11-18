@@ -2,9 +2,19 @@
 "use client";
 
 import { useState } from "react";
-import { supabase } from "@/lib/supabase";
+import { useRouter } from "next/navigation";
+import Link from "next/link";
+
+type DemoUser = {
+  nama: string;
+  email: string;
+  nomorHp: string;
+  password: string;
+};
 
 export default function RegisterPage() {
+  const router = useRouter();
+
   const [namaDepan, setNamaDepan] = useState("");
   const [namaBelakang, setNamaBelakang] = useState("");
   const [email, setEmail] = useState("");
@@ -14,89 +24,64 @@ export default function RegisterPage() {
   const [pesan, setPesan] = useState("");
   const [berhasil, setBerhasil] = useState(false);
 
-  async function handleRegister(e: React.FormEvent<HTMLFormElement>) {
+  function handleRegister(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
 
     setLoading(true);
     setPesan("");
     setBerhasil(false);
 
-    const depan = namaDepan.trim();
-    const belakang = namaBelakang.trim();
-    const namaLengkap = `${depan} ${belakang}`.trim();
-
     try {
-      const { data, error } = await supabase.auth.signUp({
-        email: email.trim(),
+      const depan = namaDepan.trim();
+      const belakang = namaBelakang.trim();
+      const namaLengkap = `${depan} ${belakang}`.trim();
+      const emailBersih = email.trim().toLowerCase();
+
+      const users: DemoUser[] = JSON.parse(
+        localStorage.getItem("cleanhome_demo_users") || "[]"
+      );
+
+      const sudahTerdaftar = users.some(
+        (user) => user.email.toLowerCase() === emailBersih
+      );
+
+      if (sudahTerdaftar) {
+        throw new Error("Email sudah terdaftar. Silakan login.");
+      }
+
+      const akunBaru: DemoUser = {
+        nama: namaLengkap,
+        email: emailBersih,
+        nomorHp: nomorHp.trim(),
         password,
-        options: {
-          data: {
-            first_name: depan,
-            last_name: belakang,
-            full_name: namaLengkap,
-            nama: namaLengkap,
-            nomor_hp: nomorHp.trim(),
-          },
-        },
-      });
+      };
 
-      if (error) {
-        throw error;
-      }
+      users.push(akunBaru);
 
-      if (!data.user) {
-        throw new Error("Akun belum berhasil dibuat. Silakan coba lagi.");
-      }
-
-      if (data.session) {
-        const { error: profileError } = await supabase
-          .from("profiles")
-          .upsert(
-            {
-              id: data.user.id,
-              nama: namaLengkap,
-              nomor_hp: nomorHp.trim(),
-              role: "pelanggan",
-            },
-            { onConflict: "id" }
-          );
-
-        if (profileError) {
-          console.error("PROFILE ERROR:", profileError);
-          throw new Error(
-            "Akun berhasil dibuat, tetapi profil gagal disimpan: " +
-              profileError.message
-          );
-        }
-      }
+      localStorage.setItem(
+        "cleanhome_demo_users",
+        JSON.stringify(users)
+      );
 
       setBerhasil(true);
-
-      setPesan(
-        data.session
-          ? "Pendaftaran berhasil! Akun CleanHome kamu sudah dibuat."
-          : "Akun berhasil dibuat! Silakan periksa email untuk verifikasi sebelum login."
-      );
+      setPesan("Pendaftaran berhasil! Silakan login menggunakan akun kamu.");
 
       setNamaDepan("");
       setNamaBelakang("");
       setEmail("");
       setNomorHp("");
       setPassword("");
-    } catch (error: unknown) {
-      console.error("REGISTER ERROR:", error);
 
-      const pesanError =
+      setTimeout(() => {
+        router.push("/login");
+      }, 1500);
+    } catch (error) {
+      setBerhasil(false);
+      setPesan(
         error instanceof Error
           ? error.message
-          : typeof error === "object" &&
-              error !== null &&
-              "message" in error
-            ? String(error.message)
-            : JSON.stringify(error);
-
-      setBerhasil(false);
-      setPesan(pesanError || "Pendaftaran gagal. Silakan coba lagi.");
+          : "Pendaftaran gagal. Silakan coba lagi."
+      );
     } finally {
       setLoading(false);
     }
@@ -105,10 +90,9 @@ export default function RegisterPage() {
   return (
     <main className="flex min-h-screen items-center justify-center bg-[#F8F8F2] px-6 py-12 text-[#24382D]">
       <div className="w-full max-w-md rounded-3xl bg-white p-8 shadow-sm md:p-10">
-
-        <a href="/" className="text-2xl font-bold">
+        <Link href="/" className="text-2xl font-bold">
           Clean<span className="text-[#719477]">Home.</span>
-        </a>
+        </Link>
 
         <div className="mt-10">
           <p className="text-sm font-semibold tracking-widest text-[#719477]">
@@ -125,12 +109,10 @@ export default function RegisterPage() {
         </div>
 
         <form onSubmit={handleRegister} className="mt-8 space-y-5">
-
           <div>
             <label className="mb-2 block text-sm font-semibold">
               Nama Depan
             </label>
-
             <input
               type="text"
               required
@@ -145,7 +127,6 @@ export default function RegisterPage() {
             <label className="mb-2 block text-sm font-semibold">
               Nama Belakang
             </label>
-
             <input
               type="text"
               required
@@ -160,7 +141,6 @@ export default function RegisterPage() {
             <label className="mb-2 block text-sm font-semibold">
               Email
             </label>
-
             <input
               type="email"
               required
@@ -175,7 +155,6 @@ export default function RegisterPage() {
             <label className="mb-2 block text-sm font-semibold">
               Nomor HP
             </label>
-
             <input
               type="tel"
               required
@@ -190,7 +169,6 @@ export default function RegisterPage() {
             <label className="mb-2 block text-sm font-semibold">
               Password
             </label>
-
             <input
               type="password"
               required
@@ -225,17 +203,17 @@ export default function RegisterPage() {
 
         <p className="mt-7 text-center text-sm text-[#788078]">
           Sudah punya akun?{" "}
-          <a href="/login" className="font-semibold text-[#456B50]">
+          <Link href="/login" className="font-semibold text-[#456B50]">
             Masuk
-          </a>
+          </Link>
         </p>
 
-        <a
+        <Link
           href="/"
           className="mt-6 block text-center text-sm text-[#788078] hover:text-[#456B50]"
         >
           ← Kembali ke Beranda
-        </a>
+        </Link>
       </div>
     </main>
   );
