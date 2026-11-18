@@ -4,7 +4,6 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { supabase } from "@/lib/supabase";
 
 const services = [
   { name: "Pembersihan Rumah", price: 150000 },
@@ -19,6 +18,13 @@ const formatRupiah = (value: number) =>
     currency: "IDR",
     maximumFractionDigits: 0,
   }).format(value);
+
+type DemoSession = {
+  nama: string;
+  email: string;
+  nomorHp?: string;
+  role: "admin" | "pelanggan";
+};
 
 export default function BookingPage() {
   const router = useRouter();
@@ -36,8 +42,39 @@ export default function BookingPage() {
   const [loading, setLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState("");
   const [serviceLocked, setServiceLocked] = useState(false);
+  const [session, setSession] = useState<DemoSession | null>(null);
 
-  // Membaca layanan yang dikirim dari halaman Beranda
+  // Memeriksa sesi login demo
+  useEffect(() => {
+    const savedSession = localStorage.getItem("cleanhome_demo_session");
+
+    if (!savedSession) {
+      router.replace("/login?next=/booking");
+      return;
+    }
+
+    try {
+      const parsedSession: DemoSession = JSON.parse(savedSession);
+
+      if (parsedSession.role !== "pelanggan") {
+        router.replace("/");
+        return;
+      }
+
+      setSession(parsedSession);
+
+      setForm((prev) => ({
+        ...prev,
+        name: parsedSession.nama || "",
+        phone: parsedSession.nomorHp || "",
+      }));
+    } catch {
+      localStorage.removeItem("cleanhome_demo_session");
+      router.replace("/login?next=/booking");
+    }
+  }, [router]);
+
+  // Membaca layanan dari halaman Beranda
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     const layanan = params.get("layanan");
@@ -85,25 +122,38 @@ export default function BookingPage() {
       return;
     }
 
+    const savedSession = localStorage.getItem(
+      "cleanhome_demo_session"
+    );
+
+    if (!savedSession) {
+      router.replace("/login?next=/booking");
+      return;
+    }
+
+    let currentSession: DemoSession;
+
+    try {
+      currentSession = JSON.parse(savedSession);
+
+      if (currentSession.role !== "pelanggan") {
+        router.replace("/");
+        return;
+      }
+    } catch {
+      localStorage.removeItem("cleanhome_demo_session");
+      router.replace("/login?next=/booking");
+      return;
+    }
+
     setLoading(true);
     setErrorMessage("");
 
     try {
-      const { data: sessionData } = await supabase.auth.getSession();
-      const accessToken = sessionData.session?.access_token;
-
-      if (!accessToken) {
-        router.push("/login");
-        throw new Error(
-          "Silakan login terlebih dahulu untuk melakukan pemesanan."
-        );
-      }
-
       const response = await fetch("/api/payment/create", {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
-          Authorization: `Bearer ${accessToken}`,
         },
         body: JSON.stringify(form),
       });
@@ -116,10 +166,59 @@ export default function BookingPage() {
         );
       }
 
-      if (!result.redirect_url) {
-        throw new Error("Link pembayaran tidak ditemukan.");
+      if (!result.redirect_url || !result.orderId) {
+        throw new Error("Data pembayaran tidak lengkap.");
       }
 
+      // Data pesanan untuk demo
+      const newBooking = {
+        id: result.orderId,
+        orderId: result.orderId,
+        invoiceNo: result.invoiceNo,
+
+        nama: form.name,
+        customer: form.name,
+        email: currentSession.email,
+        telepon: form.phone,
+        phone: form.phone,
+
+        layanan: form.service,
+        service: form.service,
+
+        alamat: form.address,
+        address: form.address,
+
+        tanggal: form.date,
+        date: form.date,
+
+        waktu: form.time,
+        time: form.time,
+
+        catatan: form.notes,
+        notes: form.notes,
+
+        harga: result.totalHarga || selectedService.price,
+        totalHarga: result.totalHarga || selectedService.price,
+
+        status: "Menunggu",
+        paymentStatus: "pending",
+
+        createdAt: new Date().toISOString(),
+      };
+
+      // Simpan ke localStorage
+      const savedBookings = JSON.parse(
+        localStorage.getItem("cleanhome_demo_bookings") || "[]"
+      );
+
+      savedBookings.unshift(newBooking);
+
+      localStorage.setItem(
+        "cleanhome_demo_bookings",
+        JSON.stringify(savedBookings)
+      );
+
+      // Arahkan pelanggan ke Midtrans Sandbox
       window.location.href = result.redirect_url;
     } catch (error) {
       setErrorMessage(
@@ -131,6 +230,16 @@ export default function BookingPage() {
       setLoading(false);
     }
   };
+
+  if (!session) {
+    return (
+      <main className="flex min-h-screen items-center justify-center bg-[#F8F8F2]">
+        <p className="text-sm text-[#456B50]">
+          Memeriksa sesi login...
+        </p>
+      </main>
+    );
+  }
 
   return (
     <main className="min-h-screen bg-[#F8F8F2]">
@@ -342,7 +451,7 @@ export default function BookingPage() {
             </button>
 
             <p className="mt-3 text-center text-xs text-[#788078]">
-              Pembayaran diproses secara aman melalui Midtrans.
+              Pembayaran diproses melalui Midtrans Sandbox.
             </p>
           </form>
 
